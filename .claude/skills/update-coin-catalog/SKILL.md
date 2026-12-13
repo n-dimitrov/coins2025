@@ -199,10 +199,21 @@ and merge only as far as the user asks, each time:
 
 - `coins2025`: `data/catalog.csv`, `data/catalog.js`, `data/catalog_exceptions.json` if changed. Leave `.DS_Store` out.
 - `myeurocoins-site`: `js/catalog.js`, `index.html`, `images/coins/`. The catalog and its pictures go in the same PR, so no coin is live before its file.
-- Merging the site PR to `main` is the production release. After it, confirm on
-  the live site: fetch `https://myeurocoins.org/js/catalog.js?v=<new version>`
-  until it has the new coins (about a minute), check each new file under
-  `/images/coins/` returns 200, and open the year's group in Chrome.
+- Merging the site PR to `main` is the production release. The deploy takes
+  about a minute. Confirm it in this order, because the CDN caches whatever it
+  serves for a given address for four hours:
+  1. Poll the page (`https://myeurocoins.org/?c=<random>`) until it contains
+     the new `js/catalog.js?v=<new version>` tag.
+  2. Poll the catalog under a throwaway address
+     (`/js/catalog.js?probe=<timestamp>`) until it has the new coins.
+  3. Only then request `/js/catalog.js?v=<new version>` and check it.
+  Never request the versioned address, or a new file under `/images/coins/`,
+  before the deploy is live: the CDN would store the old catalog (or a "not
+  found") under that address and serve it to every visitor. That happened in
+  the 2026 release and needed a second version bump and PR to fix. If it
+  happens again, bump the version by hand in `index.html` and release again.
+- After that, check each new file under `/images/coins/` returns 200 and open
+  the year's group in Chrome.
 - Merging `coins2025` `develop` to `main` does not deploy anything by itself,
   but check how many unrelated commits ride along and tell the user first.
 
