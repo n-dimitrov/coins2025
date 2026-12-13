@@ -31,6 +31,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--site", default="../myeurocoins-site")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--feature-fixed", nargs="*", default=[], metavar="COIN_ID",
+                    help="Coin IDs whose description was corrected on purpose with catalog_apply --allow-feature-fix.")
     args = ap.parse_args()
     site = Path(args.site)
 
@@ -45,12 +47,13 @@ def main() -> int:
     added = sorted(set(new) - set(old))
     changed = [k for k in old if k in new and old[k] != new[k]]
     frozen_changed = [k for k in changed
-                      if any(old[k][f] != new[k][f] for f in ("type", "year", "country", "series", "value", "feature"))]
+                      if any(old[k][f] != new[k][f] for f in ("type", "year", "country", "series", "value"))
+                      or (old[k]["feature"] != new[k]["feature"] and k not in args.feature_fixed)]
     empty_image = [k for k, c in new.items() if not str(c["image"]).strip()]
 
     print(f"site catalog: {len(old)} coins -> new catalog: {len(new)} coins")
     print(f"added: {len(added)}")
-    print(f"existing coins changed (picture/volume): {changed or 'none'}")
+    print(f"existing coins changed (picture/volume/approved description): {changed or 'none'}")
     if missing or frozen_changed or empty_image:
         print(f"ABORT: IDs missing: {missing} | frozen fields changed: {frozen_changed} | empty image: {empty_image}",
               file=sys.stderr)

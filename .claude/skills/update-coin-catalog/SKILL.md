@@ -217,6 +217,29 @@ and merge only as far as the user asks, each time:
 - Merging `coins2025` `develop` to `main` does not deploy anything by itself,
   but check how many unrelated commits ride along and tell the user first.
 
+## Checking a year that is already in the catalog
+
+"Is anything missing for 2023?" is the same workflow: read the page, plan,
+check the pictures. If the plan adds nothing, say so and stop; no review page
+is needed. Compare the description text too. The old scraper left some
+features empty or cut short (2023 had Luxembourg with no text and Spain's
+"UNESCO: Cáceres" stored as "UNESCO"), and the planner cannot see these
+because it matches on that same text; an existing coin whose feature is empty
+shows up as a new coin plus a "not found on the ECB page" note.
+
+## Correcting a description
+
+A wrong or empty `feature` on an existing coin can be corrected, but only with
+the user's approval for those specific coins, because the tools treat the
+description as fixed by default:
+
+```bash
+python3 tools/catalog_apply.py --changes <file with {"id", "feature"} updates> --allow-feature-fix --dry-run
+python3 .claude/skills/update-coin-catalog/scripts/publish_to_site.py --feature-fixed <coin ID> [<coin ID> ...]
+```
+
+The ID never changes. Copy the ECB's wording exactly.
+
 ## Regular (non-commemorative) coins
 
 New national designs are rare (a country joining the euro, a new monarch or

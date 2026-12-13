@@ -10,7 +10,8 @@ Changes file (JSON):
 
 Safety rules (the run aborts, writing nothing, if any is broken):
 - An existing coin ID is never changed or removed.
-- Only `image` and `volume` of an existing row may be updated.
+- Only `image` and `volume` of an existing row may be updated
+  (plus `feature`, only with --allow-feature-fix).
 - No duplicate IDs, no "XXX" country codes, no empty image, integer-or-empty volume.
 
 Use --dry-run to see what would happen without writing.
@@ -47,6 +48,9 @@ def main() -> int:
     parser.add_argument("--changes", required=True, help="JSON file with 'add' and 'update' lists.")
     parser.add_argument("--csv", default="data/catalog.csv", help="Catalog CSV path.")
     parser.add_argument("--dry-run", action="store_true", help="Check and report, write nothing.")
+    parser.add_argument("--allow-feature-fix", action="store_true",
+                        help="Also allow 'feature' in updates, to correct a wrong or empty description. "
+                             "Never changes an ID. Use only for corrections the user approved.")
     args = parser.parse_args()
 
     csv_path = Path(args.csv)
@@ -65,14 +69,20 @@ def main() -> int:
 
     # --- updates: image / volume only, on existing IDs ---
     by_id = {r["id"]: r for r in rows}
+    feature_fixed = set()
     for upd in updates:
         cid = upd.get("id")
         if cid not in by_id:
             fail(f"update targets unknown ID {cid}")
-        extra = set(upd) - {"id", "image", "volume"}
+        editable = {"id", "image", "volume"} | ({"feature"} if args.allow_feature_fix else set())
+        extra = set(upd) - editable
         if extra:
             fail(f"update of {cid} touches frozen fields: {sorted(extra)}")
-        for key in ("image", "volume"):
+        if "feature" in upd:
+            if not str(upd["feature"]).strip():
+                fail(f"refusing to blank the feature of {cid}")
+            feature_fixed.add(cid)
+        for key in ("image", "volume", "feature"):
             if key in upd:
                 by_id[cid][key] = str(upd[key])
 
@@ -124,14 +134,17 @@ def main() -> int:
         if cid not in after:
             fail(f"existing ID disappeared: {cid}")
         for f in FROZEN:
+            if f == "feature" and cid in feature_fixed:
+                continue
             if after[cid][f] != old[f]:
                 fail(f"frozen field {f} changed on {cid}")
 
     changed = [cid for cid, old in before.items() if after[cid] != old]
     print(f"Existing coins: {len(before)} (all IDs preserved)")
-    print(f"Updated (image/volume only): {len(changed)}")
+    print(f"Updated (image/volume{'/feature' if feature_fixed else ''} only): {len(changed)}")
     for cid in changed:
-        print(f"  ~ {cid}")
+        note = f"  feature: {before[cid]['feature']!r} -> {after[cid]['feature']!r}" if cid in feature_fixed else ""
+        print(f"  ~ {cid}{note}")
     print(f"Added: {len(new_rows)}")
     for r in new_rows:
         print(f"  + {r['id']}  {r['country']}: {r['feature']}")
