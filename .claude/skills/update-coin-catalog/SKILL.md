@@ -185,6 +185,12 @@ the catalog `<script>` in the site's `index.html`. The bump matters: browsers
 keep `catalog.js` for four hours, and without a new address returning visitors
 (including the logged-in user) keep seeing the old catalog.
 
+It also writes the `euroCatalogInfo` line at the end of the site's
+`js/catalog.js`, which the page footer shows as "Catalog updated <date> ·
+<n> coins added · <total> coins in total". Never edit that line by hand:
+additions on the same day add up, and a fix-only release moves the date and
+keeps the last addition. Check the footer line in the local check below.
+
 Then serve the site (`python3 -m http.server 8765 --bind 127.0.0.1` in
 `../myeurocoins-site`, in the background) and open it in Chrome. Confirm the
 total coin count, the year's group count, and that every picture of that year

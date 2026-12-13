@@ -10,6 +10,13 @@ Steps: tools/generate_catalog_js.py -> compare with the site's committed
 js/catalog.js -> copy to data/catalog.js and <site>/js/catalog.js -> bump the
 ?v=<date> on the catalog <script> in <site>/index.html (browsers cache
 catalog.js for 4 hours; without a new address visitors keep the old catalog).
+
+The site's copy also gets one extra line, `const euroCatalogInfo={...};`, which
+the page footer shows as "Catalog updated <date> · <n> coins added". It holds
+the date of this release (`updated`) and the size and date of the last release
+that added coins (`added`, `addedOn`). Additions on the same day add up; a
+release that only fixes pictures or descriptions moves `updated` and keeps the
+last addition. data/catalog.js stays the plain catalog.
 """
 
 import argparse
@@ -25,6 +32,20 @@ from pathlib import Path
 def load(text: str) -> dict:
     m = re.search(r"\[.*\]", text, re.S)
     return {c["id"]: c for c in json.loads(m.group(0))}
+
+
+INFO_RE = re.compile(r"const euroCatalogInfo=(\{[^\[\]{}]*\});")
+
+
+def next_info(old_text: str, added: int, today: str) -> dict:
+    m = INFO_RE.search(old_text)
+    info = json.loads(m.group(1)) if m else {}
+    if added:
+        same_day = info.get("addedOn") == today
+        info["added"] = (info.get("added", 0) if same_day else 0) + added
+        info["addedOn"] = today
+    info["updated"] = today
+    return info
 
 
 def main() -> int:
@@ -66,7 +87,11 @@ def main() -> int:
         return 0
 
     shutil.copyfile("tmp/catalog.js", "data/catalog.js")
-    shutil.copyfile("tmp/catalog.js", site / "js" / "catalog.js")
+    info = next_info(old_text, len(added), datetime.date.today().isoformat())
+    (site / "js" / "catalog.js").write_text(
+        new_text.rstrip("\n") + "\nconst euroCatalogInfo=" + json.dumps(info, separators=(",", ":")) + ";\n",
+        encoding="utf-8")
+    print(f"footer line: {info}")
 
     index = site / "index.html"
     html = index.read_text(encoding="utf-8")
